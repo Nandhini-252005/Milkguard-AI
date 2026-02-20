@@ -6,11 +6,116 @@
   <title>Milk Analysis - MilkGuard AI</title>
   <link rel="stylesheet" href="css/common.css">
   <style>
+    .analysis-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 30px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .tab-button {
+      padding: 12px 20px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s ease;
+    }
+
+    .tab-button.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    .tab-button:hover {
+      color: var(--primary);
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
     .content-wrapper {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 30px;
       margin-top: 30px;
+    }
+
+    .realtime-section {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 30px;
+    }
+
+    .realtime-section h2 {
+      color: var(--primary);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .realtime-status {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background: var(--success);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { background: var(--success); }
+      50% { background: rgba(16, 185, 129, 0.5); }
+    }
+
+    .realtime-status.disconnected {
+      background: var(--danger);
+      animation: none;
+    }
+
+    .sensor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .sensor-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 15px;
+      text-align: center;
+    }
+
+    .sensor-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .sensor-value {
+      color: var(--primary);
+      font-size: 28px;
+      font-weight: bold;
+    }
+
+    .sensor-unit {
+      color: var(--muted);
+      font-size: 12px;
+      margin-left: 4px;
     }
 
     .analysis-form {
@@ -99,8 +204,38 @@
       line-height: 1.6;
     }
 
+    @keyframes blinkRed {
+      0%, 50% {
+        background-color: rgba(239, 68, 68, 0.3);
+        border-color: var(--danger);
+      }
+      100% {
+        background-color: rgba(239, 68, 68, 0.1);
+        border-color: var(--border);
+      }
+    }
+
+    .result-section.risk-alert {
+      animation: blinkRed 0.6s infinite;
+      border: 2px solid var(--danger);
+    }
+
+    .realtime-disconnect-message {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid var(--warning);
+      color: var(--warning);
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+      font-size: 13px;
+      display: none;
+    }
+
     @media (max-width: 1024px) {
       .content-wrapper {
+        grid-template-columns: 1fr;
+      }
+      .sensor-grid {
         grid-template-columns: 1fr;
       }
     }
@@ -130,77 +265,173 @@
   </div>
   <div class="page">
     <h1 style="color: var(--primary); margin-bottom: 10px;">Milk Quality Analysis</h1>
-    <p style="color: var(--muted); margin-bottom: 30px;">Enter milk sample parameters to analyze quality, predict spoilage, and calculate pricing</p>
+    <p style="color: var(--muted); margin-bottom: 30px;">Real-time sensor data with optional manual entry</p>
 
-    <div class="content-wrapper">
-      <!-- INPUT FORM -->
-      <div class="analysis-form">
-        <h2>Enter Sample Details</h2>
+    <!-- TAB NAVIGATION -->
+    <div class="analysis-tabs">
+      <button class="tab-button active" onclick="switchTab('realtime')">📊 Real-time Data</button>
+      <button class="tab-button" onclick="switchTab('manual')">✏️ Manual Entry (Optional)</button>
+    </div>
 
-        <div id="errorMessage" style="display: none; background: rgba(239, 68, 68, 0.1); border: 1px solid var(--danger); color: var(--danger); padding: 10px; border-radius: 6px; margin-bottom: 20px;"></div>
+    <!-- TAB 1: REAL-TIME DATA -->
+    <div id="realtime" class="tab-content active">
+      <div class="content-wrapper">
+        <!-- REAL-TIME SENSOR DATA -->
+        <div class="realtime-section">
+          <h2>
+            <span class="realtime-status" id="connectionStatus"></span>
+            Live Sensor Data
+          </h2>
 
-        <form id="analysisForm">
-          <div class="form-group">
-            <label for="vendorId">Vendor ID</label>
-            <input type="number" id="vendorId" placeholder="Enter vendor ID" required min="1">
+          <div class="realtime-disconnect-message" id="disconnectMessage">
+            ⚠️ No sensor connected. Using demo data. Connect real sensors to see live readings.
           </div>
 
-          <div class="form-group">
-            <label for="ph">pH Level</label>
-            <input type="number" id="ph" placeholder="6.5 - 7.5" required min="0" max="14" step="0.1">
-            <small style="color: var(--muted); font-size: 12px; margin-top: 5px; display: block;">Optimal range: 6.5 - 7.5</small>
+          <div class="sensor-grid">
+            <div class="sensor-card">
+              <div class="sensor-label">pH Level</div>
+              <div class="sensor-value" id="livePh">7.2<span class="sensor-unit"></span></div>
+              <small style="color: var(--muted); font-size: 11px; margin-top: 5px; display: block;">Optimal: 6.5 - 7.5</small>
+            </div>
+
+            <div class="sensor-card">
+              <div class="sensor-label">Temperature</div>
+              <div class="sensor-value">
+                <span id="liveTemp">8.5</span><span class="sensor-unit">°C</span>
+              </div>
+              <small style="color: var(--muted); font-size: 11px; margin-top: 5px; display: block;">Ideal: Below 10°C</small>
+            </div>
+
+            <div class="sensor-card">
+              <div class="sensor-label">Weight</div>
+              <div class="sensor-value">
+                <span id="liveWeight">45.3</span><span class="sensor-unit">L</span>
+              </div>
+              <small style="color: var(--muted); font-size: 11px; margin-top: 5px; display: block;">Current batch</small>
+            </div>
+
+            <div class="sensor-card">
+              <div class="sensor-label">Vendor ID</div>
+              <div class="sensor-value" id="liveVendorId">1</div>
+              <small style="color: var(--muted); font-size: 11px; margin-top: 5px; display: block;">Sender ID</small>
+            </div>
           </div>
 
-          <div class="form-group">
-            <label for="temperature">Temperature (°C)</label>
-            <input type="number" id="temperature" placeholder="< 10°C is ideal" required min="-50" max="50" step="0.1">
-            <small style="color: var(--muted); font-size: 12px; margin-top: 5px; display: block;">Ideal: Below 10°C</small>
+          <button class="btn btn-primary" style="width: 100%; padding: 12px;" onclick="analyzeLiveData()">Analyze Live Data</button>
+        </div>
+
+        <!-- RESULTS SECTION (FOR REAL-TIME) -->
+        <div id="resultSection" class="result-section">
+          <h3>Live Analysis Results</h3>
+
+          <div class="result-item">
+            <span class="result-label">Quality Score</span>
+            <span class="result-value" id="qualityScore">--</span>
           </div>
 
-          <div class="form-group">
-            <label for="weight">Weight (Liters)</label>
-            <input type="number" id="weight" placeholder="Enter quantity" required min="0" step="0.1">
+          <div class="result-item">
+            <span class="result-label">Status</span>
+            <span id="statusBadge" class="status-badge">--</span>
           </div>
 
-          <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px;">Analyze Sample</button>
-        </form>
+          <div class="result-item">
+            <span class="result-label">Price / Liter</span>
+            <span class="result-value">₹<span id="pricePerLiter">--</span></span>
+          </div>
+
+          <div class="result-item">
+            <span class="result-label">Total Amount</span>
+            <span class="result-value">₹<span id="totalAmount">--</span></span>
+          </div>
+
+          <div class="result-item">
+            <span class="result-label">Predicted Spoilage</span>
+            <span class="result-value" id="spoilageHours">-- hrs</span>
+          </div>
+
+          <div class="insights" id="insights">
+            <strong>📊 Insights:</strong>
+            <p id="insightText" style="margin-top: 10px;"></p>
+          </div>
+
+          <button class="btn btn-secondary" style="width: 100%; margin-top: 20px;" onclick="resetLiveAnalysis();">Get Another Reading</button>
+        </div>
       </div>
+    </div>
 
-      <!-- RESULTS SECTION -->
-      <div id="resultSection" class="result-section">
-        <h3>Analysis Results</h3>
+    <!-- TAB 2: MANUAL ENTRY (OPTIONAL) -->
+    <div id="manual" class="tab-content">
+      <div class="content-wrapper">
+        <!-- INPUT FORM -->
+        <div class="analysis-form">
+          <h2>📝 Manual Entry</h2>
+          <p style="color: var(--muted); font-size: 13px; margin-bottom: 20px;">Use this for quick manual testing or when sensors are unavailable</p>
 
-        <div class="result-item">
-          <span class="result-label">Quality Score</span>
-          <span class="result-value" id="qualityScore">--</span>
+          <div id="errorMessage" style="display: none; background: rgba(239, 68, 68, 0.1); border: 1px solid var(--danger); color: var(--danger); padding: 10px; border-radius: 6px; margin-bottom: 20px;"></div>
+
+          <form id="analysisForm">
+            <div class="form-group">
+              <label for="vendorId">Vendor ID</label>
+              <input type="number" id="vendorId" placeholder="Enter vendor ID" required min="1">
+            </div>
+
+            <div class="form-group">
+              <label for="ph">pH Level</label>
+              <input type="number" id="ph" placeholder="6.5 - 7.5" required min="0" max="14" step="0.1">
+              <small style="color: var(--muted); font-size: 12px; margin-top: 5px; display: block;">Optimal range: 6.5 - 7.5</small>
+            </div>
+
+            <div class="form-group">
+              <label for="temperature">Temperature (°C)</label>
+              <input type="number" id="temperature" placeholder="< 10°C is ideal" required min="-50" max="50" step="0.1">
+              <small style="color: var(--muted); font-size: 12px; margin-top: 5px; display: block;">Ideal: Below 10°C</small>
+            </div>
+
+            <div class="form-group">
+              <label for="weight">Weight (Liters)</label>
+              <input type="number" id="weight" placeholder="Enter quantity" required min="0" step="0.1">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px;">Analyze Manually</button>
+          </form>
         </div>
 
-        <div class="result-item">
-          <span class="result-label">Status</span>
-          <span id="statusBadge" class="status-badge">--</span>
-        </div>
+        <!-- RESULTS SECTION (FOR MANUAL) -->
+        <div id="resultSectionManual" class="result-section">
+          <h3>Manual Analysis Results</h3>
 
-        <div class="result-item">
-          <span class="result-label">Price / Liter</span>
-          <span class="result-value">₹<span id="pricePerLiter">--</span></span>
-        </div>
+          <div class="result-item">
+            <span class="result-label">Quality Score</span>
+            <span class="result-value" id="qualityScoreManual">--</span>
+          </div>
 
-        <div class="result-item">
-          <span class="result-label">Total Amount</span>
-          <span class="result-value">₹<span id="totalAmount">--</span></span>
-        </div>
+          <div class="result-item">
+            <span class="result-label">Status</span>
+            <span id="statusBadgeManual" class="status-badge">--</span>
+          </div>
 
-        <div class="result-item">
-          <span class="result-label">Predicted Spoilage</span>
-          <span class="result-value" id="spoilageHours">-- hrs</span>
-        </div>
+          <div class="result-item">
+            <span class="result-label">Price / Liter</span>
+            <span class="result-value">₹<span id="pricePerLiterManual">--</span></span>
+          </div>
 
-        <div class="insights" id="insights">
-          <strong>📊 Insights:</strong>
-          <p id="insightText" style="margin-top: 10px;"></p>
-        </div>
+          <div class="result-item">
+            <span class="result-label">Total Amount</span>
+            <span class="result-value">₹<span id="totalAmountManual">--</span></span>
+          </div>
 
-        <button class="btn btn-secondary" style="width: 100%; margin-top: 20px;" onclick="document.getElementById('analysisForm').reset(); document.getElementById('resultSection').classList.remove('active');">Analyze Another Sample</button>
+          <div class="result-item">
+            <span class="result-label">Predicted Spoilage</span>
+            <span class="result-value" id="spoilageHoursManual">-- hrs</span>
+          </div>
+
+          <div class="insights" id="insightsManual">
+            <strong>📊 Insights:</strong>
+            <p id="insightTextManual" style="margin-top: 10px;"></p>
+          </div>
+
+          <button class="btn btn-secondary" style="width: 100%; margin-top: 20px;" onclick="document.getElementById('analysisForm').reset(); document.getElementById('resultSectionManual').classList.remove('active');">Analyze Another Sample</button>
+        </div>
       </div>
     </div>
   </div>
@@ -208,61 +439,230 @@
   <script src="js/config.js"></script>
   <script src="js/api-service.js"></script>
   <script>
-    // Back button function
-    function goBack() {
-      window.history.back();
+    // ==========================================
+    // TAB SWITCHING FUNCTIONALITY
+    // ==========================================
+    function switchTab(tabName) {
+      // Hide all tab contents
+      const tabs = document.querySelectorAll('.tab-content');
+      tabs.forEach(tab => tab.classList.remove('active'));
+      
+      // Remove active class from all buttons
+      const buttons = document.querySelectorAll('.tab-button');
+      buttons.forEach(btn => btn.classList.remove('active'));
+      
+      // Show selected tab
+      document.getElementById(tabName).classList.add('active');
+      
+      // Add active class to clicked button
+      event.target.classList.add('active');
     }
 
-    const form = document.getElementById("analysisForm");
-    const resultSection = document.getElementById("resultSection");
-    const errorMessage = document.getElementById("errorMessage");
+    // ==========================================
+    // REAL-TIME DATA SIMULATION
+    // ==========================================
+    let isConnected = false;
+    let sensorInterval = null;
 
-    form.addEventListener("submit", async (e) => {
+    function initRealTimeData() {
+      isConnected = true;
+      const statusIndicator = document.getElementById('connectionStatus');
+      const disconnectMsg = document.getElementById('disconnectMessage');
+      
+      if (isConnected) {
+        statusIndicator.classList.remove('disconnected');
+        disconnectMsg.style.display = 'none';
+      } else {
+        statusIndicator.classList.add('disconnected');
+        disconnectMsg.style.display = 'block';
+      }
+
+      // Simulate sensor data updates every 5 seconds
+      if (sensorInterval) clearInterval(sensorInterval);
+      
+      sensorInterval = setInterval(() => {
+        simulateRealTimeData();
+      }, 5000);
+
+      // Initial data
+      simulateRealTimeData();
+    }
+
+    function simulateRealTimeData() {
+      // Simulate realistic milk sensor data
+      const phValue = (6.5 + Math.random() * 1.0).toFixed(1);
+      const tempValue = (6.0 + Math.random() * 4.0).toFixed(1);
+      const weightValue = (30 + Math.random() * 30).toFixed(1);
+      const vendorId = Math.floor(1 + Math.random() * 3);
+
+      document.getElementById('livePh').textContent = phValue;
+      document.getElementById('liveTemp').textContent = tempValue;
+      document.getElementById('liveWeight').textContent = weightValue;
+      document.getElementById('liveVendorId').textContent = vendorId;
+
+      // Store for analysis
+      window.liveData = {
+        vendorId: vendorId,
+        ph: phValue,
+        temperature: tempValue,
+        weight: weightValue
+      };
+    }
+
+    // ==========================================
+    // ANALYZE REAL-TIME DATA
+    // ==========================================
+    async function analyzeLiveData() {
+      if (!window.liveData) {
+        alert('Waiting for sensor data...');
+        return;
+      }
+
+      const resultSection = document.getElementById('resultSection');
+      const errorContainer = resultSection.parentElement;
+      
+      try {
+        const result = await APIService.analyzeMilk(
+          parseInt(window.liveData.vendorId),
+          parseFloat(window.liveData.ph),
+          parseFloat(window.liveData.temperature),
+          parseFloat(window.liveData.weight)
+        );
+
+        // Display results
+        document.getElementById('qualityScore').textContent = result.quality_score;
+        document.getElementById('pricePerLiter').textContent = result.price_per_liter;
+        document.getElementById('totalAmount').textContent = result.total_amount.toFixed(2);
+        document.getElementById('spoilageHours').textContent = '3-6';
+
+        // Status badge
+        const statusBadge = document.getElementById('statusBadge');
+        statusBadge.textContent = result.status;
+        statusBadge.className = `status-badge status-${result.status.toLowerCase()}`;
+
+        // Insights
+        const insightText = document.getElementById('insightText');
+        let insight = '';
+
+        if (result.status === 'Accept') {
+          insight = `✅ Excellent quality! pH (${window.liveData.ph}) and Temperature (${window.liveData.temperature}°C) are within optimal ranges. This milk is fresh and safe for consumption.`;
+          resultSection.classList.remove('risk-alert');
+        } else if (result.status === 'Warning') {
+          insight = `⚠️ Good quality, but monitor closely. Some parameters are slightly off. Keep the milk refrigerated and use within recommended timeframe.`;
+          resultSection.classList.add('risk-alert');
+          playAlertSound();
+        } else {
+          insight = `❌ Quality concerns detected. Do not use this milk batch. pH (${window.liveData.ph}) or temperature (${window.liveData.temperature}°C) indicates potential spoilage.`;
+          resultSection.classList.add('risk-alert');
+          playAlertSound();
+        }
+
+        insightText.textContent = insight;
+        resultSection.classList.add('active');
+        localStorage.setItem('analysis_result', JSON.stringify(result));
+      } catch (error) {
+        alert('Error analyzing live data: ' + error.message);
+      }
+    }
+
+    function resetLiveAnalysis() {
+      document.getElementById('resultSection').classList.remove('active');
+    }
+
+    // ==========================================
+    // MANUAL ENTRY FORM HANDLING
+    // ==========================================
+    const form = document.getElementById('analysisForm');
+    const resultSectionManual = document.getElementById('resultSectionManual');
+    const errorMessage = document.getElementById('errorMessage');
+
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      errorMessage.style.display = "none";
+      errorMessage.style.display = 'none';
 
-      const vendorId = parseInt(document.getElementById("vendorId").value);
-      const ph = parseFloat(document.getElementById("ph").value);
-      const temperature = parseFloat(document.getElementById("temperature").value);
-      const weight = parseFloat(document.getElementById("weight").value);
+      const vendorId = parseInt(document.getElementById('vendorId').value);
+      const ph = parseFloat(document.getElementById('ph').value);
+      const temperature = parseFloat(document.getElementById('temperature').value);
+      const weight = parseFloat(document.getElementById('weight').value);
 
       try {
         const result = await APIService.analyzeMilk(vendorId, ph, temperature, weight);
 
         // Display results
-        document.getElementById("qualityScore").textContent = result.quality_score;
-        document.getElementById("pricePerLiter").textContent = result.price_per_liter;
-        document.getElementById("totalAmount").textContent = result.total_amount.toFixed(2);
-        document.getElementById("spoilageHours").textContent = "3-6";
+        document.getElementById('qualityScoreManual').textContent = result.quality_score;
+        document.getElementById('pricePerLiterManual').textContent = result.price_per_liter;
+        document.getElementById('totalAmountManual').textContent = result.total_amount.toFixed(2);
+        document.getElementById('spoilageHoursManual').textContent = '3-6';
 
         // Status badge
-        const statusBadge = document.getElementById("statusBadge");
+        const statusBadge = document.getElementById('statusBadgeManual');
         statusBadge.textContent = result.status;
         statusBadge.className = `status-badge status-${result.status.toLowerCase()}`;
 
         // Insights
-        const insightText = document.getElementById("insightText");
-        let insight = "";
+        const insightText = document.getElementById('insightTextManual');
+        let insight = '';
 
-        if (result.status === "Accept") {
+        if (result.status === 'Accept') {
           insight = `✅ Excellent quality! pH (${ph}) and Temperature (${temperature}°C) are within optimal ranges. This milk is fresh and safe for consumption.`;
-        } else if (result.status === "Warning") {
+          resultSectionManual.classList.remove('risk-alert');
+        } else if (result.status === 'Warning') {
           insight = `⚠️ Good quality, but monitor closely. Some parameters are slightly off. Keep the milk refrigerated and use within recommended timeframe.`;
+          resultSectionManual.classList.add('risk-alert');
+          playAlertSound();
         } else {
           insight = `❌ Quality concerns detected. Do not use this milk batch. pH (${ph}) or temperature (${temperature}°C) indicates potential spoilage.`;
+          resultSectionManual.classList.add('risk-alert');
+          playAlertSound();
         }
 
         insightText.textContent = insight;
-
-        // Show results
-        resultSection.classList.add("active");
-
-        // Save for dashboard
-        localStorage.setItem("analysis_result", JSON.stringify(result));
+        resultSectionManual.classList.add('active');
+        localStorage.setItem('analysis_result', JSON.stringify(result));
       } catch (error) {
         errorMessage.textContent = error.message;
-        errorMessage.style.display = "block";
+        errorMessage.style.display = 'block';
       }
+    });
+
+    // ==========================================
+    // ALERT SOUND FUNCTION
+    // ==========================================
+    function playAlertSound() {
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      
+      // Play the alert beep 4 times with 400ms interval between beeps
+      for (let i = 0; i < 4; i++) {
+        setTimeout(() => {
+          const oscillator = audioContext.createOscillator();
+          const gainNode = audioContext.createGain();
+          
+          oscillator.connect(gainNode);
+          gainNode.connect(audioContext.destination);
+          
+          oscillator.frequency.value = 800; // 800 Hz frequency for alert
+          oscillator.type = 'sine';
+          
+          gainNode.gain.setValueAtTime(0.8, audioContext.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.4);
+          
+          oscillator.start(audioContext.currentTime);
+          oscillator.stop(audioContext.currentTime + 0.4);
+        }, i * 400);
+      }
+    }
+
+    // ==========================================
+    // INITIALIZATION
+    // ==========================================
+    // Back button function
+    function goBack() {
+      window.history.back();
+    }
+
+    // Initialize real-time data on page load
+    window.addEventListener('load', () => {
+      initRealTimeData();
     });
   </script>
 

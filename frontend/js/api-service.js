@@ -28,7 +28,27 @@ class APIService {
   
   // Auth Endpoints
   static async register(username, password) {
-    return this.request("/auth/register", "POST", { username, password }, false);
+    try {
+      const response = await fetch(`${API_BASE}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+        mode: "cors"
+      });
+      
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({detail: "Registration failed"}));
+        throw new Error(error.detail || `Registration failed: ${response.status}`);
+      }
+      
+      return await response.json();
+    } catch (error) {
+      console.error("Register Error:", error);
+      if (error.message.includes("Failed to fetch")) {
+        throw new Error("Cannot connect to server. Make sure backend is running on http://127.0.0.1:8000");
+      }
+      throw error;
+    }
   }
   
   static async login(username, password) {
@@ -36,17 +56,27 @@ class APIService {
     formData.append("username", username);
     formData.append("password", password);
     
-    const response = await fetch(`${API_BASE}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: formData
-    });
-    
-    if (!response.ok) {
-      throw new Error("Invalid credentials");
+    try {
+      const response = await fetch(`${API_BASE}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: formData,
+        mode: "cors"
+      });
+      
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({detail: "Invalid credentials"}));
+        throw new Error(error.detail || `Login failed: ${response.status}`);
+      }
+      
+      return await response.json();
+    } catch (error) {
+      console.error("Login Error:", error);
+      if (error.message.includes("Failed to fetch")) {
+        throw new Error("Cannot connect to server. Make sure backend is running on http://127.0.0.1:8000");
+      }
+      throw error;
     }
-    
-    return await response.json();
   }
   
   // Milk Analysis Endpoints

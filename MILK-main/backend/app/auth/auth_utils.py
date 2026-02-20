@@ -11,9 +11,9 @@ SECRET_KEY = "supersecretkey123"   # ⚠ Change in production
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
-# Use bcrypt safely
+# Simple password context without bcrypt issues
 pwd_context = CryptContext(
-    schemes=["bcrypt"],
+    schemes=["pbkdf2_sha256"],
     deprecated="auto"
 )
 
@@ -23,21 +23,16 @@ pwd_context = CryptContext(
 
 def hash_password(password: str) -> str:
     """
-    Hash password safely.
-    bcrypt only supports max 72 bytes.
-    So we first SHA256 hash it, then bcrypt hash.
+    Hash password safely using PBKDF2.
     """
-    # Convert to SHA256 first (prevents 72-byte error)
-    sha256_hash = hashlib.sha256(password.encode("utf-8")).hexdigest()
-    return pwd_context.hash(sha256_hash)
+    return pwd_context.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
     Verify password safely.
     """
-    sha256_hash = hashlib.sha256(plain_password.encode("utf-8")).hexdigest()
-    return pwd_context.verify(sha256_hash, hashed_password)
+    return pwd_context.verify(plain_password, hashed_password)
 
 
 # ============================================

@@ -2,6 +2,7 @@ from app.db.database import engine, Base, SessionLocal
 from app.models.milk_model import MilkRecord
 from app.models.vendor_model import Vendor
 from app.models.admin_model import Admin
+from app.models.user_model import User
 from app.auth.auth_utils import hash_password
 
 
@@ -56,6 +57,31 @@ def init_db():
             print("   ➜ Password: admin123")
         else:
             print("ℹ️ Admin already exists")
+
+        # ==============================
+        # 4️⃣ Create Test Users
+        # ==============================
+        if db.query(User).count() == 0:
+            test_user1 = User(
+                username="nandhu@gmail.com",
+                password=hash_password("password")
+            )
+            test_user2 = User(
+                username="pooja@gmail.com",
+                password=hash_password("password")
+            )
+            test_user3 = User(
+                username="nandhupushparani25@gmail.com",
+                password=hash_password("password")
+            )
+
+            db.add_all([test_user1, test_user2, test_user3])
+            db.commit()
+            print("✅ Test users created successfully")
+            print("   ➜ Username: nandhu@gmail.com")
+            print("   ➜ Password: password")
+        else:
+            print("ℹ️ Users already exist")
 
     except Exception as e:
         db.rollback()
