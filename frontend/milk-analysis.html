@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Milk Analysis - MilkGuard AI</title>
+  <link rel="stylesheet" href="css/common.css">
+  <style>
+    .content-wrapper {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-top: 30px;
+    }
+
+    .analysis-form {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 30px;
+    }
+
+    .analysis-form h2 {
+      color: var(--primary);
+      margin-bottom: 20px;
+    }
+
+    .result-section {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 30px;
+      display: none;
+    }
+
+    .result-section.active {
+      display: block;
+    }
+
+    .result-section h3 {
+      color: var(--primary);
+      margin-bottom: 20px;
+    }
+
+    .result-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 6px;
+      margin-bottom: 15px;
+    }
+
+    .result-label {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .result-value {
+      color: var(--primary);
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .status-accept {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--success);
+    }
+
+    .status-warning {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--warning);
+    }
+
+    .status-reject {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--danger);
+    }
+
+    .insights {
+      background: rgba(0, 229, 255, 0.1);
+      border-left: 3px solid var(--primary);
+      padding: 15px;
+      border-radius: 6px;
+      margin-top: 20px;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 1024px) {
+      .content-wrapper {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="logo">🥛 MilkGuard</div>
+    <div class="nav-content">
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="vendors.html">Vendors</a></li>
+        <li><a href="chat.html">Chat</a></li>
+      </ul>
+      <div id="authSection">
+        <button class="btn btn-secondary" onclick="logout()">Logout</button>
+      </div>
+    </div>
+  </nav>
+  <!-- BACK BUTTON -->
+  <div style="padding: 20px 0;">
+    <button onclick="goBack()" style="background: none; border: none; color: var(--primary); cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600;">
+      ← Back to Dashboard
+    </button>
+  </div>
+  <div class="page">
+    <h1 style="color: var(--primary); margin-bottom: 10px;">Milk Quality Analysis</h1>
+    <p style="color: var(--muted); margin-bottom: 30px;">Enter milk sample parameters to analyze quality, predict spoilage, and calculate pricing</p>
+
+    <div class="content-wrapper">
+      <!-- INPUT FORM -->
+      <div class="analysis-form">
+        <h2>Enter Sample Details</h2>
+
+        <div id="errorMessage" style="display: none; background: rgba(239, 68, 68, 0.1); border: 1px solid var(--danger); color: var(--danger); padding: 10px; border-radius: 6px; margin-bottom: 20px;"></div>
+
+        <form id="analysisForm">
+          <div class="form-group">
+            <label for="vendorId">Vendor ID</label>
+            <input type="number" id="vendorId" placeholder="Enter vendor ID" required min="1">
+          </div>
+
+          <div class="form-group">
+            <label for="ph">pH Level</label>
+            <input type="number" id="ph" placeholder="6.5 - 7.5" required min="0" max="14" step="0.1">
+            <small style="color: var(--muted); font-size: 12px; margin-top: 5px; display: block;">Optimal range: 6.5 - 7.5</small>
+          </div>
+
+          <div class="form-group">
+            <label for="temperature">Temperature (°C)</label>
+            <input type="number" id="temperature" placeholder="< 10°C is ideal" required min="-50" max="50" step="0.1">
+            <small style="color: var(--muted); font-size: 12px; margin-top: 5px; display: block;">Ideal: Below 10°C</small>
+          </div>
+
+          <div class="form-group">
+            <label for="weight">Weight (Liters)</label>
+            <input type="number" id="weight" placeholder="Enter quantity" required min="0" step="0.1">
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px;">Analyze Sample</button>
+        </form>
+      </div>
+
+      <!-- RESULTS SECTION -->
+      <div id="resultSection" class="result-section">
+        <h3>Analysis Results</h3>
+
+        <div class="result-item">
+          <span class="result-label">Quality Score</span>
+          <span class="result-value" id="qualityScore">--</span>
+        </div>
+
+        <div class="result-item">
+          <span class="result-label">Status</span>
+          <span id="statusBadge" class="status-badge">--</span>
+        </div>
+
+        <div class="result-item">
+          <span class="result-label">Price / Liter</span>
+          <span class="result-value">₹<span id="pricePerLiter">--</span></span>
+        </div>
+
+        <div class="result-item">
+          <span class="result-label">Total Amount</span>
+          <span class="result-value">₹<span id="totalAmount">--</span></span>
+        </div>
+
+        <div class="result-item">
+          <span class="result-label">Predicted Spoilage</span>
+          <span class="result-value" id="spoilageHours">-- hrs</span>
+        </div>
+
+        <div class="insights" id="insights">
+          <strong>📊 Insights:</strong>
+          <p id="insightText" style="margin-top: 10px;"></p>
+        </div>
+
+        <button class="btn btn-secondary" style="width: 100%; margin-top: 20px;" onclick="document.getElementById('analysisForm').reset(); document.getElementById('resultSection').classList.remove('active');">Analyze Another Sample</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api-service.js"></script>
+  <script>
+    // Back button function
+    function goBack() {
+      window.history.back();
+    }
+
+    const form = document.getElementById("analysisForm");
+    const resultSection = document.getElementById("resultSection");
+    const errorMessage = document.getElementById("errorMessage");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorMessage.style.display = "none";
+
+      const vendorId = parseInt(document.getElementById("vendorId").value);
+      const ph = parseFloat(document.getElementById("ph").value);
+      const temperature = parseFloat(document.getElementById("temperature").value);
+      const weight = parseFloat(document.getElementById("weight").value);
+
+      try {
+        const result = await APIService.analyzeMilk(vendorId, ph, temperature, weight);
+
+        // Display results
+        document.getElementById("qualityScore").textContent = result.quality_score;
+        document.getElementById("pricePerLiter").textContent = result.price_per_liter;
+        document.getElementById("totalAmount").textContent = result.total_amount.toFixed(2);
+        document.getElementById("spoilageHours").textContent = "3-6";
+
+        // Status badge
+        const statusBadge = document.getElementById("statusBadge");
+        statusBadge.textContent = result.status;
+        statusBadge.className = `status-badge status-${result.status.toLowerCase()}`;
+
+        // Insights
+        const insightText = document.getElementById("insightText");
+        let insight = "";
+
+        if (result.status === "Accept") {
+          insight = `✅ Excellent quality! pH (${ph}) and Temperature (${temperature}°C) are within optimal ranges. This milk is fresh and safe for consumption.`;
+        } else if (result.status === "Warning") {
+          insight = `⚠️ Good quality, but monitor closely. Some parameters are slightly off. Keep the milk refrigerated and use within recommended timeframe.`;
+        } else {
+          insight = `❌ Quality concerns detected. Do not use this milk batch. pH (${ph}) or temperature (${temperature}°C) indicates potential spoilage.`;
+        }
+
+        insightText.textContent = insight;
+
+        // Show results
+        resultSection.classList.add("active");
+
+        // Save for dashboard
+        localStorage.setItem("analysis_result", JSON.stringify(result));
+      } catch (error) {
+        errorMessage.textContent = error.message;
+        errorMessage.style.display = "block";
+      }
+    });
+  </script>
+
+</body>
+</html>

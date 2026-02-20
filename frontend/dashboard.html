@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - MilkGuard AI</title>
+  <link rel="stylesheet" href="css/common.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+  <style>
+    .dashboard-header {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-top: 30px;
+    }
+
+    .stat-card {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.05), rgba(124, 58, 237, 0.05));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+    }
+
+    .stat-icon {
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+
+    .stat-card h3 {
+      color: var(--muted);
+      font-size: 13px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .stat-value {
+      color: var(--primary);
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .stat-subvalue {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .stat-card small {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 8px;
+      display: block;
+    }
+
+    .charts-section {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      margin-top: 30px;
+    }
+
+    .chart-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .chart-card h3 {
+      color: var(--primary);
+      margin-bottom: 20px;
+      font-size: 16px;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      height: 300px;
+    }
+
+    .records-section {
+      margin-top: 40px;
+    }
+
+    .records-section h2 {
+      color: var(--primary);
+      margin-bottom: 20px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card-bg);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    thead {
+      background: rgba(0, 229, 255, 0.1);
+    }
+
+    th {
+      padding: 15px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--primary);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 15px;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+
+    tbody tr:hover {
+      background: rgba(0, 229, 255, 0.05);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .badge-accept {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--success);
+    }
+
+    .badge-warning {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--warning);
+    }
+
+    .badge-reject {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--danger);
+    }
+
+    @media (max-width: 1024px) {
+      .charts-section {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="logo">🥛 MilkGuard</div>
+    <div class="nav-content">
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="milk-analysis.html">Analysis</a></li>
+        <li><a href="vendors.html">Vendors</a></li>
+        <li><a href="daily-trends.html">Trends</a></li>
+        <li><a href="chat.html">Chat</a></li>
+      </ul>
+      <div id="authSection">
+        <button class="btn btn-secondary" onclick="logout()">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page">
+    <h1 style="color: var(--primary); margin-bottom: 10px;">Analytics Dashboard</h1>
+    <p style="color: var(--muted); margin-bottom: 30px;">Real-time insights into milk quality metrics and vendor performance</p>
+
+    <!-- STATISTICS -->
+    <div class="dashboard-header">
+      <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <h3>Total Records</h3>
+        <div class="stat-value" id="totalRecords">0</div>
+        <div class="stat-subvalue">samples analyzed</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon">⭐</div>
+        <h3>Avg Quality</h3>
+        <div class="stat-value" id="avgQuality">0%</div>
+        <div class="stat-subvalue">quality score</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon">✅</div>
+        <h3>Accepted</h3>
+        <div class="stat-value" id="acceptedCount">0</div>
+        <div class="stat-subvalue">passed quality check</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon">💰</div>
+        <h3>Total Revenue</h3>
+        <div class="stat-value" id="totalRevenue">₹0</div>
+        <div class="stat-subvalue">total earned</div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="charts-section">
+      <div class="chart-card">
+        <h3>Quality Distribution</h3>
+        <div class="chart-wrapper">
+          <canvas id="qualityChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Status Breakdown</h3>
+        <div class="chart-wrapper">
+          <canvas id="statusChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Temperature Analysis</h3>
+        <div class="chart-wrapper">
+          <canvas id="temperatureChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>pH Levels</h3>
+        <div class="chart-wrapper">
+          <canvas id="phChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECENT RECORDS -->
+    <div class="records-section">
+      <h2>Recent Records</h2>
+      <table id="recordsTable" style="display: none;">
+        <thead>
+          <tr>
+            <th>Record ID</th>
+            <th>Vendor ID</th>
+            <th>pH</th>
+            <th>Temperature</th>
+            <th>Weight</th>
+            <th>Quality</th>
+            <th>Status</th>
+            <th>Price/L</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody id="recordsBody"></tbody>
+      </table>
+      <div id="emptyRecords" style="text-align: center; padding: 40px; color: var(--muted);">
+        <p>📊 No records available yet</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api-service.js"></script>
+  <script>
+    let chartsInstance = {};
+
+    async function loadDashboard() {
+      try {
+        const records = await APIService.getAllRecords();
+
+        if (!records || records.length === 0) {
+          document.getElementById("emptyRecords").style.display = "block";
+          document.getElementById("recordsTable").style.display = "none";
+          return;
+        }
+
+        // Calculate statistics
+        const totalRecords = records.length;
+        const acceptedCount = records.filter(r => r.risk_level === "Accept").length;
+        const totalRevenue = records.reduce((sum, r) => sum + (r.total_amount || 0), 0);
+        const avgQuality = (records.reduce((sum, r) => sum + (r.probability * 100 || 0), 0) / totalRecords).toFixed(0);
+
+        document.getElementById("totalRecords").textContent = totalRecords;
+        document.getElementById("avgQuality").textContent = avgQuality + "%";
+        document.getElementById("acceptedCount").textContent = acceptedCount;
+        document.getElementById("totalRevenue").textContent = Math.round(totalRevenue);
+
+        // Render charts
+        renderQualityChart(records);
+        renderStatusChart(records);
+        renderTemperatureChart(records);
+        renderPhChart(records);
+
+        // Render records table
+        renderRecordsTable(records);
+
+        document.getElementById("emptyRecords").style.display = "none";
+        document.getElementById("recordsTable").style.display = "table";
+      } catch (error) {
+        console.error("Dashboard error:", error);
+      }
+    }
+
+    function renderQualityChart(records) {
+      const ctx = document.getElementById("qualityChart").getContext("2d");
+      const qualities = records.map(r => (r.probability * 100).toFixed(0));
+      const bins = [0, 0, 0, 0, 0];
+      qualities.forEach(q => {
+        if (q < 20) bins[0]++;
+        else if (q < 40) bins[1]++;
+        else if (q < 60) bins[2]++;
+        else if (q < 80) bins[3]++;
+        else bins[4]++;
+      });
+
+      chartsInstance.quality = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: ["0-20%", "20-40%", "40-60%", "60-80%", "80-100%"],
+          datasets: [{
+            label: "Samples",
+            data: bins,
+            backgroundColor: [
+              "rgba(239, 68, 68, 0.5)",
+              "rgba(245, 158, 11, 0.5)",
+              "rgba(100, 200, 255, 0.5)",
+              "rgba(34, 197, 94, 0.5)",
+              "rgba(16, 185, 129, 0.5)"
+            ],
+            borderColor: [
+              "var(--danger)",
+              "var(--warning)",
+              "var(--primary)",
+              "rgba(34, 197, 94, 1)",
+              "var(--success)"
+            ],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "var(--muted)" } },
+            y: { ticks: { color: "var(--muted)" } }
+          }
+        }
+      });
+    }
+
+    function renderStatusChart(records) {
+      const ctx = document.getElementById("statusChart").getContext("2d");
+      const statuses = {};
+      records.forEach(r => {
+        const status = r.risk_level || "Unknown";
+        statuses[status] = (statuses[status] || 0) + 1;
+      });
+
+      chartsInstance.status = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(statuses),
+          datasets: [{
+            data: Object.values(statuses),
+            backgroundColor: [
+              "rgba(16, 185, 129, 0.5)",
+              "rgba(245, 158, 11, 0.5)",
+              "rgba(239, 68, 68, 0.5)"
+            ],
+            borderColor: [
+              "var(--success)",
+              "var(--warning)",
+              "var(--danger)"
+            ],
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "var(--text)" } }
+          }
+        }
+      });
+    }
+
+    function renderTemperatureChart(records) {
+      const ctx = document.getElementById("temperatureChart").getContext("2d");
+      const temps = records.map(r => r.temperature).filter(t => t !== null);
+      const labels = temps.map((_, i) => `S${i + 1}`);
+
+      chartsInstance.temperature = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [{
+            label: "Temperature (°C)",
+            data: temps,
+            borderColor: "var(--primary)",
+            backgroundColor: "rgba(0, 229, 255, 0.1)",
+            borderWidth: 2,
+            fill: true,
+            tension: 0.4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "var(--text)" } } },
+          scales: {
+            x: { ticks: { color: "var(--muted)" } },
+            y: { ticks: { color: "var(--muted)" } }
+          }
+        }
+      });
+    }
+
+    function renderPhChart(records) {
+      const ctx = document.getElementById("phChart").getContext("2d");
+      const phs = records.map(r => r.ph).filter(p => p !== null);
+      const labels = phs.map((_, i) => `S${i + 1}`);
+
+      chartsInstance.ph = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [{
+            label: "pH Level",
+            data: phs,
+            borderColor: "var(--secondary)",
+            backgroundColor: "rgba(124, 58, 237, 0.1)",
+            borderWidth: 2,
+            fill: true,
+            tension: 0.4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "var(--text)" } } },
+          scales: {
+            x: { ticks: { color: "var(--muted)" } },
+            y: { ticks: { color: "var(--muted)" } }
+          }
+        }
+      });
+    }
+
+    function renderRecordsTable(records) {
+      const tbody = document.getElementById("recordsBody");
+      tbody.innerHTML = "";
+
+      records.slice(-10).reverse().forEach((record, index) => {
+        const row = tbody.insertRow();
+        const statusClass = `badge-${record.risk_level?.toLowerCase() || 'unknown'}`;
+        
+        row.innerHTML = `
+          <td>#${record.id}</td>
+          <td>${record.vendor_id}</td>
+          <td>${record.ph?.toFixed(2) || '-'}</td>
+          <td>${record.temperature?.toFixed(2) || '-'}°C</td>
+          <td>${record.weight?.toFixed(2) || '-'}L</td>
+          <td>${(record.probability * 100).toFixed(0)}%</td>
+          <td><span class="badge ${statusClass}">${record.risk_level || 'Unknown'}</span></td>
+          <td>₹${record.price_per_liter || 0}</td>
+          <td>₹${record.total_amount?.toFixed(2) || 0}</td>
+        `;
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", loadDashboard);
+  </script>
+
+</body>
+</html>

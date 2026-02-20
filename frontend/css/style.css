@@ -1,0 +1,51 @@
+.hero {
+  margin-top: 40px;
+}
+
+.hero h1 {
+  font-size: 48px;
+  margin-bottom: 20px;
+}
+
+.hero p {
+  color: var(--muted);
+  margin-bottom: 25px;
+}
+
+.card {
+  background: var(--card-bg);
+  padding: 25px;
+  border-radius: 12px;
+  margin-top: 20px;
+}
+
+input {
+  width: 100%;
+  padding: 10px;
+  margin-top: 10px;
+  margin-bottom: 15px;
+  border-radius: 6px;
+  border: none;
+  background: #111827;
+  color: white;
+}
+.sensor-form {
+  max-width: 600px;
+  margin: auto;
+}
+
+.sensor-form label {
+  display: block;
+  margin-top: 15px;
+  margin-bottom: 5px;
+  color: var(--muted);
+}
+
+.sensor-form input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  border: none;
+  background: #111827;
+  color: white;
+}
